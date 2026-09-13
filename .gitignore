@@ -216,3 +216,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+saved_objects/
+*.pkl
+.ipynb_checkpoints/
+__pycache__/
