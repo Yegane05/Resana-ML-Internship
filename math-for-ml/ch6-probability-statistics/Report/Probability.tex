@@ -1,0 +1,560 @@
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{booktabs}
+
+% ---------- Section styling ----------
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}[block]{\normalsize\bfseries\itshape}{}{0em}{}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.6em}
+
+% ---------- Custom boxes ----------
+\newtcolorbox{defbox}{
+	colback=blue!4, colframe=blue!45!black,
+	boxrule=0.6pt, arc=1.5pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+	title=Definition, fonttitle=\bfseries, coltitle=black,
+	colbacktitle=blue!12, breakable
+}
+\newtcolorbox{exbox}{
+	colback=orange!4, colframe=orange!55!black,
+	boxrule=0.6pt, arc=1.5pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+	title=Example, fonttitle=\bfseries, coltitle=black,
+	colbacktitle=orange!14, breakable
+}
+\newtcolorbox{appbox}{
+	colback=green!4, colframe=green!35!black,
+	boxrule=0.6pt, arc=1.5pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+	title=Practical Application (ML/DL), fonttitle=\bfseries, coltitle=black,
+	colbacktitle=green!14, breakable
+}
+
+\setlength{\parindent}{0pt}
+
+\begin{document}
+	
+	% ---------- Title block ----------
+	\begin{center}
+		{\LARGE \bfseries Probability and Statistics --- Reference Notes}\\[4pt]
+		{\itshape Foundations, Distributions, and Information Theory}\\[4pt]
+		{\bfseries Resana --- Internship Report}
+	\end{center}
+	
+	\vspace{0.6em}
+	
+	This document is a working reference on probability and statistics that I put together during my internship at Resana. It starts with the foundations of probability spaces and random variables, moves through the standard toolkit of expectation, covariance, and named distributions, and closes with the exponential family, change-of-variables techniques, and information theory --- with a particular focus on where these ideas actually show up in machine learning and deep learning pipelines.
+	
+	% =====================================================
+	\section{Probability Space and Basic Rules}
+	
+	\begin{defbox}
+		A \textbf{probability space} is a triple $(\Omega, \mathcal{A}, P)$:
+		\begin{itemize}[leftmargin=2em]
+			\item $\Omega$ --- the \textbf{sample space}: the set of all possible outcomes of an experiment.
+			\item $\mathcal{A}$ --- the \textbf{event space}: the collection of measurable subsets of $\Omega$ (for a finite $\Omega$, this is simply the power set).
+			\item $P$ --- the \textbf{probability function}, with $P(\Omega) = 1$ and $P(A) \in [0,1]$ for every $A \in \mathcal{A}$.
+		\end{itemize}
+	\end{defbox}
+	
+	\textbf{Basic rules.} For events $A, B \in \mathcal{A}$:
+	\begin{itemize}[leftmargin=2em]
+		\item Complement: $P(A') = 1 - P(A)$
+		\item Union: $P(A \cup B) = P(A) + P(B) - P(A \cap B)$; if $A, B$ are disjoint ($A \cap B = \emptyset$), then $P(A \cup B) = P(A) + P(B)$
+		\item Difference: $P(A - B) = P(A) - P(A \cap B)$
+	\end{itemize}
+	
+	\begin{appbox}
+		The complement rule is the base computation behind Naive Bayes. The union rule underlies Intersection over Union (IoU), the standard overlap metric in object detection (e.g., YOLO). The difference rule shows up in computing node impurity when growing decision trees.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Random Variables and Distribution Functions}
+	
+	\begin{defbox}
+		A \textbf{random variable} is a function $X : \Omega \to \mathcal{T}$ that maps outcomes of an experiment to a target space $\mathcal{T}$ (typically numerical) --- it is a function, not literally a ``variable.'' The \textbf{support} of $X$ is the set of values it can take.
+	\end{defbox}
+	
+	\subsection{Discrete random variables}
+	
+	If the support is finite or countable, $X$ has a \textbf{probability mass function (PMF)}:
+	\[
+	\mathrm{PMF}(x) = P(X = x), \qquad \sum_x \mathrm{PMF}(x) = 1
+	\]
+	
+	\subsection{Continuous random variables}
+	
+	If the support is an interval (or union of intervals), $X$ has a \textbf{probability density function (PDF)}:
+	\[
+	P(a \le X \le b) = \int_a^b f(x)\, dx, \qquad \int_{-\infty}^{\infty} f(x)\, dx = 1, \qquad f(x) \ge 0 \ \ \forall x
+	\]
+	Note that $f(x)$ can exceed $1$ --- it is a density, not a point probability. Unlike a discrete random variable, a continuous random variable has $P(X = x) = 0$ for every single value $x$.
+	
+	\subsection{Cumulative distribution function}
+	
+	For both types, the \textbf{cumulative distribution function (CDF)} is
+	\[
+	F(x) = P(X \le x) = \begin{cases}
+		\sum_{t \le x} \mathrm{PMF}(t) & X \text{ discrete} \\[4pt]
+		\int_{-\infty}^{x} f(t)\, dt & X \text{ continuous}
+	\end{cases}
+	\]
+	
+	\begin{appbox}
+		The softmax layer at the output of a classifier produces a valid PMF over classes. PDFs are the basic building block of generative models, where the goal is to model (or sample from) the density of the data itself.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Joint, Marginal, and Conditional Distributions}
+	
+	\textbf{Joint distribution.} For two random variables $X, Y$, the joint probability/density is written $p(x,y)$.
+	
+	\textbf{Sum rule (marginalization).} The marginal distribution of $X$ is obtained by summing (or integrating) out $Y$:
+	\[
+	p(x) = \sum_y p(x,y) \qquad \text{or} \qquad p(x) = \int p(x,y)\, dy
+	\]
+	
+	\textbf{Product rule.} Every joint distribution factorizes as
+	\[
+	p(x,y) = p(y \mid x)\, p(x) = p(x \mid y)\, p(y)
+	\]
+	
+	\textbf{Conditional distribution.}
+	\[
+	p(y \mid x) = \frac{p(x,y)}{p(x)}, \qquad p(x) > 0
+	\]
+	
+	\begin{appbox}
+		The sum rule is the reason exact inference in high-dimensional probabilistic models is often computationally intractable --- marginalizing over many variables blows up combinatorially. The product rule is the foundation of probabilistic graphical models, where a joint distribution is factorized into a chain or graph of conditional distributions.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Independence and the Chain Rule}
+	
+	\begin{defbox}
+		Random variables $X, Y$ are \textbf{statistically independent} if and only if
+		\[
+		p(x,y) = p(x)\, p(y) \quad \iff \quad P(A \mid B) = P(A)
+		\]
+		They are \textbf{conditionally independent} given $Z$ if
+		\[
+		p(x,y \mid z) = p(x \mid z)\, p(y \mid z)
+		\]
+	\end{defbox}
+	
+	\textbf{Chain rule.} For any events $A_1, \dots, A_n$:
+	\[
+	P(A_1, \dots, A_n) = P(A_1)\, P(A_2 \mid A_1) \cdots P(A_n \mid A_1, \dots, A_{n-1})
+	\]
+	If the events are mutually independent, this collapses to $P(A_1, \dots, A_n) = P(A_1) \cdots P(A_n)$.
+	
+	\begin{appbox}
+		Conditional independence is the structural assumption behind Bayesian networks and Naive Bayes. The chain rule is exactly how sequential models --- RNNs, Transformers, autoregressive language models --- factorize the probability of a sequence into a product of next-token conditionals.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Bayes' Theorem}
+	
+	\begin{defbox}
+		\[
+		\underbrace{p(x \mid y)}_{\text{posterior}} = \frac{\overbrace{p(y \mid x)}^{\text{likelihood}} \ \overbrace{p(x)}^{\text{prior}}}{\underbrace{p(y)}_{\text{evidence}}}
+		\]
+		where the evidence is the marginal likelihood, $p(y) = \mathbb{E}_X[p(y \mid x)]$.
+	\end{defbox}
+	
+	Bayes' theorem follows directly from the product rule: since $p(x,y) = p(x \mid y)p(y) = p(y \mid x)p(x)$, dividing both sides by $p(y)$ gives the result above. The \textbf{prior} $p(x)$ encodes what we believe about $x$ before observing any data; the \textbf{likelihood} $p(y \mid x)$ describes how well $x$ explains the observed data $y$; the \textbf{posterior} $p(x \mid y)$ is what we actually care about --- our updated belief about $x$ after seeing $y$.
+	
+	\begin{appbox}
+		Bayes' theorem is the working principle behind Bayesian classifiers, spam detection, sentiment analysis, medical diagnosis systems, and recommender systems --- anywhere we want to infer an unobserved cause from observed evidence.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Expectation, Variance, Median, and Mode}
+	\label{sec:expvar}
+	
+	\begin{defbox}
+		The \textbf{expected value} of a function $g$ of a random variable $X \sim p(x)$ is
+		\[
+		\mathbb{E}_X[g(x)] = \int_{\mathcal{X}} g(x)\, p(x)\, dx \qquad \text{or} \qquad \mathbb{E}_X[g(x)] = \sum_{x \in \mathcal{X}} g(x)\, p(x)
+		\]
+		The \textbf{mean} is the special case $g(x) = x$.
+	\end{defbox}
+	
+	\textbf{Variance.} Two equivalent forms:
+	\[
+	\mathbb{V}[x] := \mathbb{E}_X\big[(x-\mu)^2\big] = \mathbb{E}_X[x^2] - \big(\mathbb{E}_X[x]\big)^2 \qquad (\text{raw-score form})
+	\]
+	The \textbf{standard deviation} is $\sigma(x) = \sqrt{\mathbb{V}[x]}$.
+	
+	\textbf{Median and mode.} The \textbf{median} is the value where the CDF equals $0.5$ --- it is more robust to outliers than the mean. The \textbf{mode} is the most frequent value (discrete) or the peak of the density (continuous); a distribution can be multimodal.
+	
+	\textbf{Properties.} Expectation is linear:
+	\[
+	\mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b, \qquad \mathbb{E}[X+Y] = \mathbb{E}[X] + \mathbb{E}[Y], \qquad \mathbb{E}[XY] = \mathbb{E}[X]\,\mathbb{E}[Y] \ \ \text{if } X \perp Y
+	\]
+	Variance is \emph{not} linear:
+	\[
+	\mathbb{V}[c] = 0, \qquad \mathbb{V}[aX] = a^2\,\mathbb{V}[X], \qquad \mathbb{V}[X+b] = \mathbb{V}[X], \qquad \mathbb{V}[X+Y] = \mathbb{V}[X] + \mathbb{V}[Y] + 2\,\mathrm{Cov}[X,Y]
+	\]
+	
+	\begin{appbox}
+		Expectation underlies essentially every loss function used in training (the loss is an expected cost over the data distribution). Variance is one half of the bias--variance tradeoff. The mode is what mode-seeking algorithms like Mean-Shift search for. The median's robustness to outliers is why it appears throughout robust statistics.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Empirical Statistics and the Covariance Matrix}
+	\label{sec:empstats}
+	
+	\begin{defbox}
+		Given a dataset $x_1, \dots, x_N \in \mathbb{R}^D$, the \textbf{empirical (sample) mean} and \textbf{empirical covariance} are
+		\[
+		\bar{x} := \frac{1}{N}\sum_{n=1}^N x_n, \qquad \Sigma := \frac{1}{N}\sum_{n=1}^N (x_n - \bar{x})(x_n - \bar{x})^\top
+		\]
+	\end{defbox}
+	
+	\textit{Remark.} This $N$-normalized form is the maximum likelihood estimate and is slightly biased. Replacing $N$ with $N-1$ (\textbf{Bessel's correction}) gives the unbiased sample covariance; the two versions converge as $N$ grows.
+	
+	\subsection{Three Expressions for the Variance}
+	
+	The variance of a random variable $X$ can be written in three equivalent forms. Alongside the standard definition and the raw-score form (Section~\ref{sec:expvar}), there is a third, less obvious expression based on \textbf{pairwise differences} between observations. For a sample $x_1, \dots, x_N$, the sum of all $N^2$ pairwise squared differences equals twice the raw-score expression:
+	\[
+	\frac{1}{N^2}\sum_{i,j=1}^N (x_i - x_j)^2 = 2\left[\frac{1}{N}\sum_{i=1}^N x_i^2 - \left(\frac{1}{N}\sum_{i=1}^N x_i\right)^2\right]
+	\]
+	
+	Geometrically, this states that the pairwise distances between all points and the distances of each point from the center of the data (the mean) carry the same information. Computationally, it means the raw-score form is preferable: it needs only $N$ terms (one pass through the data) rather than the $N^2$ terms implied by the left-hand side.
+	
+	\begin{appbox}
+		This equivalence is the reason variance can always be computed in a single pass through the data rather than by explicitly comparing every pair of points --- an $O(N)$ computation instead of $O(N^2)$, which matters directly when computing summary statistics over large batches or datasets.
+	\end{appbox}
+	
+	\textbf{Covariance and correlation.} For two scalar random variables,
+	\[
+	\mathrm{Cov}[X,Y] = \mathbb{E}[XY] - \mathbb{E}[X]\mathbb{E}[Y], \qquad \mathrm{corr}[X,Y] = \frac{\mathrm{Cov}[X,Y]}{\sqrt{\mathbb{V}[X]\,\mathbb{V}[Y]}} \in [-1,1]
+	\]
+	Correlation is the scale-invariant, normalized version of covariance.
+	
+	\textbf{Covariance matrix.} For a multivariate random variable $X \in \mathbb{R}^D$ with mean $\mu$,
+	\[
+	\mathbb{V}[x] = \mathbb{E}\big[(x-\mu)(x-\mu)^\top\big] =
+	\begin{bmatrix}
+		\mathrm{Cov}[x_1,x_1] & \cdots & \mathrm{Cov}[x_1,x_D] \\
+		\vdots & \ddots & \vdots \\
+		\mathrm{Cov}[x_D,x_1] & \cdots & \mathrm{Cov}[x_D,x_D]
+	\end{bmatrix}
+	\]
+	This matrix is always symmetric and positive semidefinite. Its diagonal holds the variance of each dimension; its off-diagonal entries are the \textbf{cross-covariances}, which vanish entirely if all dimensions are independent.
+	
+	\begin{appbox}
+		PCA extracts its principal directions directly from the eigenstructure of the covariance matrix --- the directions of largest variance. Batch normalization relies on empirical mean and variance statistics computed per mini-batch.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Linear Transformations and Inner Products of Random Variables}
+	
+	\textbf{Affine transformation.} For $y = Ax + b$,
+	\[
+	\mathbb{E}[y] = A\mu + b, \qquad \mathbb{V}[y] = A\Sigma A^\top
+	\]
+	
+	\textbf{Geometric view.} Random variables can be treated as vectors, with an inner product defined (for zero-mean $X,Y$) as
+	\[
+	\langle X, Y \rangle := \mathrm{Cov}[x,y], \qquad \|X\| = \sqrt{\mathrm{Cov}[x,x]} = \sigma[x], \qquad \cos\theta = \frac{\mathrm{Cov}[x,y]}{\sqrt{\mathbb{V}[x]\mathbb{V}[y]}}
+	\]
+	Under this view, correlation is literally the cosine of the angle between two random variables, and \textbf{orthogonality} ($\mathrm{Cov} = 0$) is equivalent to being \textbf{uncorrelated}.
+	
+	\textit{Caution.} Uncorrelated does not imply independent --- covariance only captures \emph{linear} dependence. For example, if $X$ has zero mean and $\mathbb{E}[X^3] = 0$, and $Y = X^2$ (so $Y$ is clearly dependent on $X$), then $\mathrm{Cov}[X,Y] = \mathbb{E}[X^3] - \mathbb{E}[X]\mathbb{E}[X^2] = 0$ even though $X$ and $Y$ are strongly (nonlinearly) related.
+	
+	\begin{appbox}
+		Affine transformations of mean and covariance are the basis of data standardization and weight initialization schemes. The geometric (projection) view of correlation underlies the interpretation of linear regression and PCA as projections in an inner-product space.
+	\end{appbox}
+	
+	% =====================================================
+	\newpage
+	\begin{center}
+		{\LARGE \bfseries Distributions and Information Theory}\\[4pt]
+		{\itshape Named Distributions, the Exponential Family, and Change of Variables}
+	\end{center}
+	
+	\vspace{0.6em}
+	
+	This chapter moves from the general machinery of probability to the specific distributions used throughout machine learning: the standard discrete and continuous families, the Gaussian in depth, conjugacy and the exponential family, and the techniques needed to work with transformed and sampled random variables.
+	
+	% =====================================================
+	\section{Discrete Distributions}
+	
+	\begin{defbox}
+		\textbf{Bernoulli} $\mathrm{Ber}(\mu)$: a single binary trial with $P(X=1)=\mu$.
+		\[
+		P(X=k) = \mu^k(1-\mu)^{1-k}, \quad k \in \{0,1\}, \qquad \mathbb{E}[X] = \mu, \qquad \mathbb{V}[X] = \mu(1-\mu)
+		\]
+	\end{defbox}
+	
+	\textbf{Binomial} $\mathrm{Bin}(n,\mu)$: the number of successes in $n$ independent Bernoulli$(\mu)$ trials.
+	\[
+	P(Y=k) = \binom{n}{k}\mu^k(1-\mu)^{n-k}, \qquad \mathbb{E}[Y] = n\mu, \qquad \mathbb{V}[Y] = n\mu(1-\mu)
+	\]
+	
+	\textbf{Poisson} $\mathrm{Pois}(\lambda)$: the count of events occurring in a fixed interval, given an average rate $\lambda$.
+	\[
+	P(X=k) = \frac{e^{-\lambda}\lambda^k}{k!}, \qquad \mathbb{E}[X] = \lambda, \qquad \mathbb{V}[X] = \lambda
+	\]
+	
+	\begin{appbox}
+		Bernoulli is the distribution implicit in binary classification with a sigmoid output. Binomial models repeated independent binary events. Poisson is the natural choice for count-data regression (e.g., number of clicks, arrivals, or defects).
+	\end{appbox}
+	
+	% =====================================================
+	\section{Continuous Distributions}
+	
+	\textbf{Uniform} $\mathcal{U}(a,b)$: every value in the interval is equally likely.
+	\[
+	f(x) = \frac{1}{b-a}, \quad a \le x \le b
+	\]
+	
+	\textbf{Exponential} $\mathrm{Exp}(\lambda)$: models the time until an event occurs.
+	\[
+	f(t) = \frac{1}{\lambda}e^{-t/\lambda}, \quad t > 0
+	\]
+	
+	\textbf{Laplace} $\mathrm{Laplace}(\mu,b)$: symmetric like the Gaussian, but with a sharper peak and heavier tails.
+	\[
+	f(x) = \frac{1}{2b}\exp\left(-\frac{|x-\mu|}{b}\right)
+	\]
+	
+	\textbf{Beta} $\mathrm{Beta}(\alpha,\beta)$: a distribution over $[0,1]$, often used to model the probability parameter of a Bernoulli/Binomial variable.
+	\[
+	p(\mu \mid \alpha,\beta) = \frac{\Gamma(\alpha+\beta)}{\Gamma(\alpha)\Gamma(\beta)}\,\mu^{\alpha-1}(1-\mu)^{\beta-1}
+	\]
+	
+	\begin{appbox}
+		Uniform is the default choice for weight initialization. Exponential is the standard tool in survival analysis. Laplace's heavier tails make it robust to outliers and connect directly to L1/Lasso regularization. Beta is the conjugate prior for the Bernoulli and Binomial likelihoods (Section~\ref{sec:conjugacy}).
+	\end{appbox}
+	
+	% =====================================================
+	\section{The Gaussian Distribution}
+	\label{sec:gaussian}
+	
+	\begin{defbox}
+		\textbf{Univariate:}
+		\[
+		p(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)
+		\]
+		\textbf{Multivariate} ($x \in \mathbb{R}^D$, mean vector $\mu$, covariance matrix $\Sigma$):
+		\[
+		p(x \mid \mu, \Sigma) = (2\pi)^{-D/2}|\Sigma|^{-1/2}\exp\left(-\frac{1}{2}(x-\mu)^\top \Sigma^{-1}(x-\mu)\right)
+		\]
+	\end{defbox}
+	
+	\subsection{Marginals and conditionals of joint Gaussians}
+	
+	If $x$ and $y$ are jointly Gaussian,
+	\[
+	p(x,y) = \mathcal{N}\left(\begin{bmatrix}\mu_x \\ \mu_y\end{bmatrix}, \begin{bmatrix}\Sigma_{xx} & \Sigma_{xy} \\ \Sigma_{yx} & \Sigma_{yy}\end{bmatrix}\right),
+	\]
+	then both the marginal and the conditional are Gaussian in closed form:
+	\[
+	p(x) = \mathcal{N}(\mu_x, \Sigma_{xx})
+	\]
+	\[
+	p(x \mid y) = \mathcal{N}(\mu_{x\mid y}, \Sigma_{x \mid y}), \qquad
+	\mu_{x\mid y} = \mu_x + \Sigma_{xy}\Sigma_{yy}^{-1}(y - \mu_y), \qquad
+	\Sigma_{x \mid y} = \Sigma_{xx} - \Sigma_{xy}\Sigma_{yy}^{-1}\Sigma_{yx}
+	\]
+	
+	\subsection{Product of Gaussian densities}
+	
+	The product of two Gaussian densities $\mathcal{N}(x \mid a, A)\,\mathcal{N}(x \mid b, B)$ is an unnormalized Gaussian $c\,\mathcal{N}(x \mid c_m, C)$ with
+	\[
+	C = (A^{-1}+B^{-1})^{-1}, \qquad c_m = C(A^{-1}a + B^{-1}b)
+	\]
+	
+	\subsection{Sums and mixtures}
+	
+	If $X \sim \mathcal{N}(\mu_x,\Sigma_x)$ and $Y \sim \mathcal{N}(\mu_y,\Sigma_y)$ are \emph{independent}, then
+	\[
+	p(x+y) = \mathcal{N}(\mu_x+\mu_y,\ \Sigma_x+\Sigma_y)
+	\]
+	This is a sum \emph{over the random variables} and is distinct from a \textbf{mixture}, which sums \emph{over densities}. For a two-component Gaussian mixture $p(x) = \alpha p_1(x) + (1-\alpha)p_2(x)$:
+	\[
+	\mathbb{E}[x] = \alpha\mu_1 + (1-\alpha)\mu_2
+	\]
+	\[
+	\mathbb{V}[x] = \big[\alpha\sigma_1^2 + (1-\alpha)\sigma_2^2\big] + \Big(\big[\alpha\mu_1^2+(1-\alpha)\mu_2^2\big] - \big[\alpha\mu_1+(1-\alpha)\mu_2\big]^2\Big)
+	\]
+	
+	\textit{Remark.} The variance formula above is a special case of a more general identity, the \textbf{law of total variance}. For any two random variables $X$ and $Y$:
+	\[
+	\mathbb{V}_X[x] = \mathbb{E}_Y\big[\mathbb{V}_X[x \mid y]\big] + \mathbb{V}_Y\big[\mathbb{E}_X[x \mid y]\big]
+	\]
+	In words: the total variance of $X$ decomposes into the \textbf{expected conditional variance} (the average spread \emph{within} each group $y$) plus the \textbf{variance of the conditional mean} (the spread \emph{between} the group means). In the mixture case above, $Y$ is the (discrete) component identity, so the first bracketed term in $\mathbb{V}[x]$ is the expected within-component variance and the second is the variance of the component means.
+	
+	\begin{appbox}
+		The law of total variance is the formal justification for why between-group and within-group variance can be analyzed separately --- the basis of ANOVA-style variance decomposition. In ensemble learning, it explains why averaging predictions across diverse models (high between-model variance in individual conditional means, low expected within-model variance) can reduce total predictive variance.
+	\end{appbox}
+	
+	\subsection{Sampling}
+	
+	To sample from $\mathcal{N}(\mu,\Sigma)$: draw $z \sim \mathcal{N}(0,I)$, factorize $\Sigma = LL^\top$ via Cholesky decomposition, and set $x = Lz + \mu$.
+	
+	\begin{appbox}
+		The Kalman filter does nothing but compute Gaussian conditionals of a jointly Gaussian state model, using exactly the marginal/conditional identities above. Gaussian Processes rely on the same conditioning mechanism to produce posterior predictive distributions. The product of Gaussians is the core computation behind the posterior in Bayesian linear regression. Sums of independent Gaussians model additive noise. The GMM mixture identity is the basis of soft clustering and density estimation. Cholesky-based sampling is exactly the reparameterization trick used in VAEs to keep sampling differentiable.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Conjugacy and Sufficient Statistics}
+	\label{sec:conjugacy}
+	
+	\begin{defbox}
+		A prior is \textbf{conjugate} to a likelihood if the resulting posterior belongs to the same family of distributions as the prior. Conjugacy lets the posterior be computed by simple algebraic updates to the prior's parameters, instead of solving Bayes' theorem from scratch.
+	\end{defbox}
+	
+	\begin{exbox}
+		\textbf{Beta--Binomial conjugacy.} Let $x \sim \mathrm{Bin}(N,\mu)$ and place a $\mathrm{Beta}(\alpha,\beta)$ prior on $\mu$. Observing $h$ successes in $N$ trials gives
+		\[
+		p(\mu \mid x=h, N, \alpha, \beta) \propto \mu^{h}(1-\mu)^{N-h}\, \mu^{\alpha-1}(1-\mu)^{\beta-1} = \mu^{h+\alpha-1}(1-\mu)^{(N-h)+\beta-1}
+		\]
+		which is $\mathrm{Beta}(h+\alpha,\ N-h+\beta)$ --- the posterior is again a Beta distribution, confirming conjugacy.
+	\end{exbox}
+	
+	\textbf{Sufficient statistics.} A statistic $\phi(x)$ is \textbf{sufficient} for a parameter $\theta$ if it captures all the information in the data relevant to $\theta$. Formally (Fisher--Neyman factorization theorem), $\phi(x)$ is sufficient for $\theta$ if and only if
+	\[
+	p(x \mid \theta) = h(x)\, g_\theta(\phi(x))
+	\]
+	for some function $h$ independent of $\theta$.
+	
+	\begin{appbox}
+		Conjugacy is what makes online/incremental Bayesian updating and topic models like LDA tractable. Sufficient statistics are the reason we can summarize an arbitrarily large dataset with a fixed-size set of numbers --- a major memory saving at big-data scale.
+	\end{appbox}
+	
+	% =====================================================
+	\section{The Exponential Family}
+	
+	\begin{defbox}
+		A family of distributions parameterized by $\theta \in \mathbb{R}^D$ belongs to the \textbf{exponential family} if it can be written as
+		\[
+		p(x \mid \theta) = h(x)\exp\big(\langle \theta, \phi(x) \rangle - A(\theta)\big)
+		\]
+		where $\phi(x)$ is the vector of sufficient statistics, $\theta$ are the \textbf{natural parameters}, and $A(\theta)$ is the log-partition function that normalizes the distribution.
+	\end{defbox}
+	
+	Three reasons this family matters in practice: (1) it is \textbf{closed} under the rules of probability, (2) the number of parameters does not grow as more data is collected, and (3) parameter estimation from sufficient statistics is well behaved.
+	
+	\begin{exbox}
+		\textbf{Bernoulli as an exponential family.} Rewriting $p(x \mid \mu) = \mu^x(1-\mu)^{1-x}$:
+		\[
+		p(x \mid \mu) = \exp\left[x\log\frac{\mu}{1-\mu} + \log(1-\mu)\right]
+		\]
+		Identifying the natural parameter $\theta = \log\frac{\mu}{1-\mu}$, sufficient statistic $\phi(x)=x$, and $A(\theta) = \log(1+\exp(\theta))$, and inverting the relationship gives
+		\[
+		\mu = \frac{1}{1+\exp(-\theta)},
+		\]
+		which is exactly the \textbf{sigmoid function}.
+	\end{exbox}
+	
+	\begin{appbox}
+		The Bernoulli-as-exponential-family derivation above is precisely the theoretical justification for logistic regression and for using the sigmoid/softmax as activation functions. The exponential family is the default assumed form in generalized linear models (GLMs) and in variational inference.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Change of Variables}
+	
+	When a random variable $X$ is transformed by an invertible function $U$ to give $Y = U(X)$, we often need the distribution of $Y$.
+	
+	\textbf{Discrete case.} Directly, $P(Y=y) = P(X = U^{-1}(y))$.
+	
+	\textbf{Continuous case --- univariate.} Differentiating the transformed CDF gives the \textbf{change-of-variable formula}:
+	\[
+	f_Y(y) = f_X\big(U^{-1}(y)\big) \cdot \left|\frac{d}{dy}U^{-1}(y)\right|
+	\]
+	
+	\textbf{Continuous case --- multivariate.} The absolute value is replaced by the determinant of the Jacobian of the inverse transform:
+	\[
+	f_Y(y) = f_X\big(U^{-1}(y)\big) \cdot \left|\det\left(\frac{\partial}{\partial y}U^{-1}(y)\right)\right|
+	\]
+	
+	\begin{defbox}
+		\textbf{Probability integral transform.} If $X$ is a continuous random variable with a strictly monotonic CDF $F_X$, then
+		\[
+		Y := F_X(X)
+		\]
+		is uniformly distributed on $[0,1]$.
+	\end{defbox}
+	
+	\begin{appbox}
+		The probability integral transform is the theoretical basis of inverse-transform sampling: to sample from any distribution, sample from a uniform and apply the inverse CDF. The general multivariate change-of-variable formula is the mathematical engine behind normalizing flows, which learn invertible transformations between a simple base density and a complex target density.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Sampling and Convergence Theorems}
+	
+	\textbf{Sampling techniques.}
+	\begin{itemize}[leftmargin=2em]
+		\item \textbf{Simple random sampling} --- every unit has equal probability of selection; suits homogeneous populations (e.g., train/test splits).
+		\item \textbf{Stratified sampling} --- the population is split into homogeneous strata, and a proportional number of samples is drawn from each: if stratum $i$ has size $N_i$ out of $N = \sum_i N_i$, and the target sample size is $n$, then $n_i = n \cdot N_i / N$. Useful for imbalanced datasets.
+		\item \textbf{Systematic sampling} --- units are drawn at a fixed interval $k = N/n$ (e.g., every $k$-th video frame).
+		\item \textbf{Cluster sampling} --- entire naturally occurring groups are sampled wholesale; helps avoid data leakage across related samples.
+		\item \textbf{Monte Carlo sampling} --- numerical approximation of expectations, probabilities, or integrals via random sampling; central to reinforcement learning.
+	\end{itemize}
+	
+	\begin{defbox}
+		\textbf{Law of Large Numbers (LLN).} As the number of observations grows, the sample mean converges to the true population mean:
+		\[
+		\lim_{n \to \infty} P\big(|\bar{X}_n - \mu| > \epsilon\big) = 0
+		\]
+		\textbf{Central Limit Theorem (CLT).} The mean of a large number of i.i.d. random variables with finite variance is approximately Gaussian, regardless of the underlying distribution:
+		\[
+		\bar{X}_n \approx \mathcal{N}\left(\mu, \frac{\sigma^2}{n}\right)
+		\]
+	\end{defbox}
+	
+	\begin{appbox}
+		LLN is the statistical justification for why more data reliably improves estimates at scale. CLT is why Gaussian noise assumptions are so pervasive in modeling, and it is the theoretical foundation of A/B testing.
+	\end{appbox}
+	
+	% =====================================================
+	\section{Information Theory and Latent Spaces}
+	
+	\begin{defbox}
+		\textbf{Entropy} measures the uncertainty of a random variable:
+		\[
+		H(X) = -\sum_x p(x)\log p(x)
+		\]
+		Entropy is maximized when all outcomes are equally likely, and is zero when the outcome is certain.
+	\end{defbox}
+	
+	\textbf{Mutual information} measures how much knowing one variable reduces uncertainty about another:
+	\[
+	I(X;Y) = H(X) - H(X\mid Y) = \sum_{x,y} p(x,y)\log\frac{p(x,y)}{p(x)p(y)}
+	\]
+	$I(X;Y) = 0$ if and only if $X \perp Y$.
+	
+	\textbf{Kullback--Leibler (KL) divergence} measures how one distribution $Q$ diverges from a reference $P$:
+	\[
+	D_{\mathrm{KL}}(P \| Q) = \sum_x p(x)\log\frac{p(x)}{q(x)} \ge 0
+	\]
+	$D_{\mathrm{KL}}(P\|Q) = 0$ iff $P=Q$; note that KL divergence is \textbf{asymmetric}, $D_{\mathrm{KL}}(P\|Q) \ne D_{\mathrm{KL}}(Q\|P)$ in general.
+	
+	\textbf{Jensen--Shannon (JS) divergence} is a symmetric, bounded alternative:
+	\[
+	\mathrm{JS}(P\|Q) = \frac{1}{2}D_{\mathrm{KL}}(P\|M) + \frac{1}{2}D_{\mathrm{KL}}(Q\|M), \qquad M = \frac{P+Q}{2}
+	\]
+	
+	\textbf{Wasserstein distance} measures the minimal cost of transporting one distribution into another, accounting for the geometry of the space rather than only probability mass differences:
+	\[
+	W(P,Q) = \inf_{\gamma \in \Pi(P,Q)} \mathbb{E}_{(x,y)\sim\gamma}\big[\|x-y\|\big]
+	\]
+	
+	\textbf{Latent space.} A \textbf{latent space} is a compressed, lower-dimensional representation $z$ that a model (typically an encoder) learns to capture the meaningful structure of high-dimensional data. A well-formed latent space supports interpolation between points and vector arithmetic on learned features.
+	
+	\begin{appbox}
+		Cross-entropy loss is derived directly from entropy. KL divergence is the regularization term in the VAE objective, pulling the learned latent posterior toward a prior. JS divergence underlies the original GAN objective. Wasserstein distance is the basis of WGAN, introduced specifically to address mode collapse. Mutual information is widely used for feature selection and dimensionality reduction.
+	\end{appbox}
+	
+\end{document}
