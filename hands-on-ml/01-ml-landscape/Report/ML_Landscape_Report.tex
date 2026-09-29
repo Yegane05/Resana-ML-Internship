@@ -1,0 +1,839 @@
+\documentclass[11pt]{article}
+
+% ---------- Packages ----------
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{parskip}
+
+\graphicspath{{figures/}}
+
+% ---------- Python listing style ----------
+\lstdefinestyle{python}{
+	language=Python,
+	basicstyle=\ttfamily\small,
+	keywordstyle=\color{blue!70!black}\bfseries,
+	commentstyle=\color{gray!70!black}\itshape,
+	stringstyle=\color{orange!70!black},
+	showstringspaces=false,
+	breaklines=true,
+	frame=single,
+	numbers=left,
+	numberstyle=\tiny\color{gray},
+	tabsize=4
+}
+\lstset{style=python}
+
+% ---------- Note/Tip/Caution callouts (mirroring the book's own margin icons) ----------
+\newcommand{\bookcite}[1]{\textit{Source: Géron, A.\ \emph{Hands-On Machine Learning with Scikit-Learn, Keras \& TensorFlow}, 3rd ed., O'Reilly, 2022 -- #1.}}
+
+\newenvironment{note}[1][Note]
+{\par\vspace{4pt}\noindent\textbf{#1.}\itshape\ }
+{\par\vspace{4pt}}
+
+\title{}
+\date{}
+
+\begin{document}
+	
+	\begin{center}
+		{\LARGE \textbf{The Machine Learning Landscape}}\\[4pt]
+		{\large Foundations of Supervised, Unsupervised, and Model-Based Learning}\\[4pt]
+		{\normalsize Resana --- Internship Report}
+	\end{center}
+	
+	\vspace{6pt}
+	
+	This document is a working reference on the foundations of machine learning that I put
+	together during my internship at Resana, based on Chapter 1 of \emph{Hands-On Machine
+		Learning with Scikit-Learn, Keras \& TensorFlow} (Aurélien Géron, 3rd ed.). It covers what
+	machine learning is and why it is used, how ML systems are classified --- by supervision,
+	by how they learn incrementally, and by how they generalize --- and the core challenges and
+	evaluation practices that come up in real projects.
+	
+	\tableofcontents
+	\vspace{12pt}
+	
+	% =====================================================================
+	\section{What Is Machine Learning?}
+	% =====================================================================
+	
+	\paragraph{Definition.} Machine learning is the science (and art) of programming computers
+	to learn from data, rather than being explicitly told what to do step by step. Two classic
+	definitions frame this well:
+	
+	\begin{quote}
+		\itshape ``[Machine learning is the] field of study that gives computers the ability to
+		learn without being explicitly programmed.'' --- Arthur Samuel, 1959
+	\end{quote}
+	
+	\begin{quote}
+		\itshape ``A computer program is said to learn from experience $E$ with respect to some
+		task $T$ and some performance measure $P$, if its performance on $T$, as measured by $P$,
+		improves with experience $E$.'' --- Tom Mitchell, 1997
+	\end{quote}
+	
+	Samuel's definition is more historical, while Mitchell's is the engineering-oriented one:
+	it turns learning into something measurable through a task $T$, an experience $E$, and a
+	performance measure $P$.
+	
+	\paragraph{Worked example.} A spam filter is a machine learning program that, given
+	examples of spam (flagged by users) and examples of regular email (``ham''), learns to
+	flag new spam. In Mitchell's terms:
+	\begin{itemize}[nosep]
+		\item $T$ = flagging spam on new emails
+		\item $E$ = the \emph{training set} of labeled emails
+		\item $P$ = \emph{accuracy}, the ratio of correctly classified emails
+	\end{itemize}
+	
+	\paragraph{Terminology.} A few terms recur throughout the chapter and the rest of the
+	book:
+	\begin{itemize}[nosep]
+		\item \textbf{Training set}: the examples the system uses to learn.
+		\item \textbf{Training instance} (or \emph{sample}): a single example in the training
+		set.
+		\item \textbf{Model}: the part of the system that learns and makes predictions (e.g.\
+		a neural network or a random forest).
+	\end{itemize}
+	
+	\begin{note}
+		Volume of data alone is not learning. Downloading a full copy of Wikipedia gives a
+		computer far more data, but it does not suddenly become better at any task -- nothing was
+		learned, because no performance measure improved on any task.
+	\end{note}
+	
+	% =====================================================================
+	\section{Why Use Machine Learning?}
+	% =====================================================================
+	
+	Consider writing a spam filter the traditional way: study spam emails for patterns (words
+	like ``free,'' ``credit card''), hand-code a detection rule for each one, and keep testing
+	and tweaking. This produces a long, brittle rule list that's hard to maintain -- and every
+	time spammers change tactics (e.g.\ ``For U'' instead of ``4U''), the rules have to be
+	rewritten by hand.
+	
+	A machine-learning-based filter instead learns which words and phrases predict spam
+	directly from labeled examples, and can be retrained on new data without manual
+	rule-rewriting.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.75\textwidth]{fig01_ml_adapting_to_change.png}
+		\caption{The ML approach can automatically retrain and adapt as new data comes in,
+			unlike a fixed set of hand-written rules. \bookcite{Figure 1-3, p.\ 6}}
+		\label{fig:adapting}
+	\end{figure}
+	
+	Machine learning is particularly valuable in four situations:
+	
+	\begin{itemize}
+		\item \textbf{Simplifying long lists of rules.} A single trained model can often
+		replace -- and outperform -- a hand-tuned rule set.
+		\item \textbf{Solving problems with no known algorithm.} In speech recognition, a rule
+		like ``a high-pitch sound at the start means `two''' doesn't scale to thousands of words,
+		speakers, and noisy environments -- but learning directly from labeled recordings does.
+		\item \textbf{Adapting to fluctuating environments.} A model can be retrained
+		regularly on fresh data to stay current, without rewriting the system.
+		\item \textbf{Getting insights from large amounts of data (data mining).} Inspecting a
+		trained model -- e.g.\ the words a spam filter weighs most heavily -- can reveal
+		unsuspected correlations.
+	\end{itemize}
+	
+	% =====================================================================
+	\section{Examples of Applications}
+	% =====================================================================
+	
+	The table below summarizes representative ML tasks and the techniques typically used to
+	tackle them.
+	
+	\begin{center}
+		\small
+		\begin{tabular}{@{}p{5.1cm}p{3.2cm}p{5.5cm}@{}}
+			\toprule
+			\textbf{Task} & \textbf{Category} & \textbf{Typical techniques} \\
+			\midrule
+			Classifying products on a production line & Image classification & CNNs, transformers \\
+			Detecting tumors in brain scans & Semantic segmentation & CNNs, transformers \\
+			Classifying news articles & NLP / text classification & RNNs, CNNs, transformers \\
+			Summarizing documents & Text summarization & Transformers \\
+			Building a chatbot & NLP / NLU + QA & Transformers \\
+			Forecasting company revenue & Regression & Linear/polynomial regression, SVM, random forest, neural nets \\
+			Reacting to voice commands & Speech recognition & RNNs, CNNs, transformers \\
+			Detecting credit card fraud & Anomaly detection & Isolation forests, Gaussian mixtures, autoencoders \\
+			Segmenting clients by purchases & Clustering & $k$-means, DBSCAN \\
+			Visualizing high-dimensional data & Dimensionality reduction & t-SNE and related methods \\
+			Recommending products & Recommender system & Neural networks trained on purchase history \\
+			Building a game-playing bot & Reinforcement learning & RL agents (e.g.\ AlphaGo) \\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	
+	% =====================================================================
+	\section{Types of Machine Learning Systems}
+	% =====================================================================
+	
+	ML systems are commonly classified along three independent, freely combinable criteria:
+	
+	\begin{enumerate}
+		\item How much and what kind of supervision they get during training.
+		\item Whether they can learn incrementally on the fly (batch vs.\ online learning).
+		\item Whether they generalize by comparing new data to known data, or by building a
+		predictive model (instance-based vs.\ model-based learning).
+	\end{enumerate}
+	
+	For instance, a state-of-the-art spam filter may be simultaneously \emph{online},
+	\emph{model-based}, and \emph{supervised}.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Training Supervision}
+	% ---------------------------------------------------------------------
+	
+	ML systems can be classified by how much and what type of supervision they get during
+	training. The main categories -- supervised, unsupervised, semi-supervised,
+	self-supervised, and reinforcement learning -- are summarized below; Figure~\ref{fig:sup-vs-unsup}
+	contrasts supervised and unsupervised learning directly.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.75\textwidth]{fig00_supervised_vs_unsupervised.png}
+		\caption{Supervised learning relies on labeled data and is used for prediction, while
+			unsupervised learning works on unlabeled data and is used for analysis.
+			\textit{Source: V7 Labs, ``Supervised vs. Unsupervised Learning [Differences \&
+				Examples],'' \url{https://www.v7labs.com/blog/supervised-vs-unsupervised-learning}.}}
+		\label{fig:sup-vs-unsup}
+	\end{figure}
+	
+	% --- Supervised ---
+	\subsubsection{Supervised Learning}
+	
+	In supervised learning, the training set includes the desired solutions, called
+	\emph{labels}.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig02_supervised_labeled_set.png}
+		\caption{A labeled training set for spam classification. \bookcite{Figure 1-5, p.\ 10}}
+		\label{fig:supervised}
+	\end{figure}
+	
+	Two typical tasks fall under this category:
+	
+	\begin{itemize}[nosep]
+		\item \textbf{Classification}: predicting a discrete class (e.g.\ spam vs.\ ham).
+		\item \textbf{Regression}: predicting a continuous numeric value (e.g.\ a car's price
+		from its mileage, age, and brand).
+	\end{itemize}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig03_regression_example.png}
+		\caption{A regression problem: predicting a value given an input feature.
+			\bookcite{Figure 1-6, p.\ 11}}
+		\label{fig:regression}
+	\end{figure}
+	
+	The words \emph{target} and \emph{label} are largely synonymous (\emph{target} is more
+	common in regression, \emph{label} in classification), and \emph{feature} is
+	interchangeable with \emph{predictor} or \emph{attribute}. The boundary between
+	classification and regression isn't always sharp -- \emph{logistic regression}, despite
+	its name, is commonly used for classification, since its output is a class probability.
+	
+	\footnote{The term ``regression'' comes from Francis Galton's 19th-century observation
+		that children of tall parents tend to be shorter than their parents -- they ``regress''
+		toward the mean. The name later generalized to the broader family of methods used to
+		analyze correlations between variables.}
+	
+	% --- Unsupervised ---
+	\subsubsection{Unsupervised Learning}
+	
+	In unsupervised learning, the training data carries no labels; the system learns without a
+	teacher. Several sub-tasks fall under this heading:
+	
+	\paragraph{Clustering.} Given data with no group labels, a clustering algorithm can
+	detect groups of similar instances on its own -- e.g.\ discovering that a blog's visitors
+	form distinct behavioral segments, without ever being told which visitor belongs to which
+	group.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.6\textwidth]{fig04_unsupervised_clustering.png}
+		\caption{Clustering: groups of similar instances discovered without labels.
+			\bookcite{Figure 1-8, p.\ 12}}
+		\label{fig:clustering}
+	\end{figure}
+	
+	\paragraph{Visualization and dimensionality reduction.} Visualization algorithms take
+	complex, unlabeled, high-dimensional data and output a 2D or 3D representation that can be
+	plotted, while trying to preserve structure (e.g.\ keeping distinct clusters separate).
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.75\textwidth]{fig05_tsne_visualization.png}
+		\caption{A t-SNE visualization highlighting semantic clusters in the CIFAR-10 dataset.
+			\bookcite{Figure 1-9, p.\ 13}}
+		\label{fig:tsne}
+	\end{figure}
+	
+	A related task, \emph{dimensionality reduction}, simplifies data without losing too much
+	information -- often by merging correlated features. For instance, a car's mileage is
+	often strongly correlated with its age, so the two can be merged into a single ``wear and
+	tear'' feature (\emph{feature extraction}).
+	
+	\paragraph{Anomaly and novelty detection.} These two related tasks both flag unusual
+	instances, but differ subtly:
+	\begin{itemize}[nosep]
+		\item \textbf{Novelty detection} requires a ``clean'' training set with no examples of
+		what is meant to be flagged as novel later.
+		\item \textbf{Anomaly detection} may flag rare instances even if they appeared in
+		training -- for example, if 1\% of a large dog-photo dataset is Chihuahuas, an anomaly
+		detector may still flag Chihuahuas as anomalies because they are so different from
+		the majority, whereas a novelty detector trained on the same data would not.
+	\end{itemize}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.6\textwidth]{fig06_anomaly_detection.png}
+		\caption{Anomaly detection: a new instance far from the bulk of the training
+			instances is flagged. \bookcite{Figure 1-10, p.\ 14}}
+		\label{fig:anomaly}
+	\end{figure}
+	
+	\paragraph{Association rule learning.} The goal here is to dig through large volumes of
+	data and discover interesting relations between attributes -- e.g.\ finding that
+	supermarket customers who buy barbecue sauce and chips also tend to buy steak, which is
+	actionable for store layout.
+	
+	\begin{note}
+		Running a dimensionality reduction algorithm before feeding data to a supervised algorithm
+		often helps: it runs faster, needs less memory and disk space, and can even improve
+		performance.
+	\end{note}
+	
+	% --- Semi-supervised ---
+	\subsubsection{Semi-Supervised Learning}
+	
+	Labeling data is usually expensive and time-consuming, so in practice one often has
+	plenty of unlabeled instances and only a few labeled ones. Semi-supervised algorithms can
+	work with this partially labeled mix.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.55\textwidth]{fig07_semi_supervised.png}
+		\caption{Semi-supervised learning with two labeled classes: unlabeled instances (dots)
+			help classify a new instance correctly, even though it sits closer to the opposite
+			labeled class. \bookcite{Figure 1-11, p.\ 14}}
+		\label{fig:semisup}
+	\end{figure}
+	
+	A common real-world example is a photo-hosting service such as Google Photos: it
+	automatically clusters recurring faces (the unsupervised part), and only needs one label
+	per person to name everyone. In practice this rarely works perfectly -- the system often
+	splits or merges clusters, so some manual cleanup is usually still needed. Most
+	semi-supervised algorithms combine both steps: cluster first, label each cluster with its
+	most common label, then train a supervised algorithm on the now fully labeled data.
+	
+	% --- Self-supervised ---
+	\subsubsection{Self-Supervised Learning}
+	
+	Self-supervised learning generates a fully labeled dataset from a fully unlabeled one --
+	the labels come from the data itself, not a human. A common recipe: mask part of each
+	image in a large unlabeled set and train a model to reconstruct the original; the masked
+	image is the input, the original is the label.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.75\textwidth]{fig08_self_supervised_cat.png}
+		\caption{Self-supervised learning: the masked image (left) is the input, the original
+			(right) is the label. \bookcite{Figure 1-12, p.\ 15}}
+		\label{fig:selfsup}
+	\end{figure}
+	
+	The reconstruction model is rarely the final goal. A common workflow: (1) train an
+	image-repair model via self-supervision on a large unlabeled pet-photo dataset; (2) once
+	it repairs images well -- which requires distinguishing species, since it can't add a
+	dog's face onto a cat -- adapt its output to predict species instead of repairing pixels;
+	(3) fine-tune on a small labeled dataset, since the model already knows what species look
+	like and only needs to learn the label mapping. Reusing knowledge this way is called
+	\emph{transfer learning}, one of the key techniques in modern deep learning.
+	
+	Self-supervised learning is best treated as its own category: it uses generated labels
+	during training (unlike pure unsupervised learning), but those labels were not supplied by
+	a human (unlike supervised learning), and it targets the same tasks as supervised learning
+	-- mainly classification and regression -- rather than clustering or anomaly detection.
+	
+	% --- Reinforcement ---
+	\subsubsection{Reinforcement Learning}
+	
+	Reinforcement learning (RL) is a fundamentally different paradigm. A learning system,
+	called an \emph{agent}, observes an \emph{environment}, selects and performs
+	\emph{actions}, and receives \emph{rewards} (or penalties, as negative rewards) in return.
+	It must learn by itself the best strategy, called a \emph{policy}, to maximize reward over
+	time.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.55\textwidth]{fig09_reinforcement_learning.png}
+		\caption{The reinforcement learning loop: observe, act, receive reward or penalty,
+			update the policy. \bookcite{Figure 1-13, p.\ 16}}
+		\label{fig:rl}
+	\end{figure}
+	
+	Robots that learn to walk, and DeepMind's AlphaGo (which beat the world's top-ranked Go
+	player, Ke Jie, in May 2017) are canonical examples. AlphaGo learned its policy by
+	analyzing millions of games and then self-playing extensively; during the actual match,
+	learning was switched off and the agent simply applied what it had learned -- an example
+	of \emph{offline} learning, discussed next.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Batch Versus Online Learning}
+	% ---------------------------------------------------------------------
+	
+	The second classification criterion is whether a system can learn incrementally from a
+	stream of incoming data.
+	
+	\paragraph{Batch (offline) learning.} The system is trained using all available data at
+	once, which is typically slow and resource-intensive, so training is done offline; the
+	system is then launched and simply applies what it learned, without learning further.
+	
+	A model's performance tends to decay slowly as the world changes while the model stays
+	fixed -- a phenomenon called \emph{model rot} or \emph{data drift}. The standard fix is to
+	periodically retrain a new version from scratch on the full (old + new) dataset, a process
+	that can be automated. This works well but doesn't scale to rapidly changing or huge
+	datasets: full retraining can take hours, consumes significant CPU/memory/disk resources,
+	and may be infeasible on constrained hardware (e.g.\ a mobile app or a Mars rover).
+	
+	\paragraph{Online (incremental) learning.} The system is trained incrementally, by
+	feeding it data instances sequentially, individually or in small groups called
+	\emph{mini-batches}. Each learning step is fast and cheap, so the system can learn on the
+	fly.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.75\textwidth]{fig10_online_learning.png}
+		\caption{In online learning, a model keeps learning as new data arrives after launch.
+			\bookcite{Figure 1-14, p.\ 19}}
+		\label{fig:online}
+	\end{figure}
+	
+	Online learning suits systems that must adapt extremely quickly (e.g.\ detecting new
+	stock market patterns) or that have limited resources, and it enables \emph{out-of-core}
+	learning on datasets too large to fit in a single machine's RAM, by loading and training
+	on one chunk at a time.
+	
+	\begin{note}
+		Out-of-core learning is usually done offline (not on a live system), so ``online
+		learning'' can be a misleading name for it -- it is best thought of simply as
+		\emph{incremental} learning.
+	\end{note}
+	
+	A key parameter is the \emph{learning rate}: how fast the system adapts to new data. A
+	high rate adapts quickly but forgets old data fast; a low rate is more stable and less
+	sensitive to noise and outliers, but learns more slowly. Because the system keeps learning
+	from live input, bad data (a faulty sensor, or a deliberate attempt to game the system) can
+	degrade performance quickly and visibly -- which calls for close monitoring, the ability to
+	switch learning off promptly, and ideally anomaly detection on the incoming stream.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Instance-Based Versus Model-Based Learning}
+	% ---------------------------------------------------------------------
+	
+	The third criterion concerns how a system \emph{generalizes} -- how it makes good
+	predictions for instances it has never seen, since performing well on the training data
+	alone is necessary but not sufficient.
+	
+	\paragraph{Instance-based learning.} The simplest form of learning is to learn examples
+	``by heart'' and generalize to new cases using a \emph{similarity measure} against the
+	learned examples. For instance, a spam filter could flag an email as spam if it shares
+	many words with a known spam email.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.6\textwidth]{fig11_instance_based.png}
+		\caption{Instance-based learning: a new instance is classified by comparing it to the
+			most similar training instances. \bookcite{Figure 1-16, p.\ 21}}
+		\label{fig:instancebased}
+	\end{figure}
+	
+	\paragraph{Model-based learning.} Alternatively, a model can be built from the examples
+	and then used to make predictions.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.6\textwidth]{fig12_model_based.png}
+		\caption{Model-based learning: a model is fit to the training data and used to predict
+			new instances. \bookcite{Figure 1-17, p.\ 22}}
+		\label{fig:modelbased}
+	\end{figure}
+	
+	\paragraph{Worked example: does money buy happiness?} Country-level GDP per capita and
+	life satisfaction data (Table~\ref{tab:lifesat}) shows a roughly linear trend once
+	plotted (Figure~\ref{fig:trend}), though the data is noisy.
+	
+	\begin{table}[h!]
+		\centering
+		\caption{Excerpt of GDP per capita vs.\ life satisfaction data. \bookcite{Table 1-1, p.\ 22}}
+		\label{tab:lifesat}
+		\begin{tabular}{@{}lrr@{}}
+			\toprule
+			\textbf{Country} & \textbf{GDP per capita (USD)} & \textbf{Life satisfaction} \\
+			\midrule
+			Turkey       & 28{,}384 & 5.5 \\
+			Hungary      & 31{,}008 & 5.6 \\
+			France       & 42{,}026 & 6.5 \\
+			United States& 60{,}236 & 6.9 \\
+			New Zealand  & 42{,}404 & 7.3 \\
+			Australia    & 48{,}698 & 7.3 \\
+			Denmark      & 55{,}938 & 7.6 \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig13_life_satisfaction_trend.png}
+		\caption{Life satisfaction plotted against GDP per capita for several countries.
+			\bookcite{Figure 1-18, p.\ 23}}
+		\label{fig:trend}
+	\end{figure}
+	
+	Given the apparent linear trend, we perform \emph{model selection} and choose a linear
+	model of life satisfaction with one attribute, GDP per capita:
+	\[
+	\text{life\_satisfaction} = \theta_0 + \theta_1 \times \text{GDP\_per\_capita}
+	\]
+	where $\theta_0$ and $\theta_1$ are the model's \emph{parameters}. Before use, these
+	parameters must be chosen to minimize a \emph{cost function} that measures the distance
+	between the model's predictions and the training examples (or, equivalently, maximize a
+	\emph{utility/fitness function}). Running the linear regression algorithm on this data --
+	\emph{training} the model -- finds $\theta_0 = 3.75$ and $\theta_1 = 6.78\times10^{-5}$.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig14_best_fit_line.png}
+		\caption{The linear model that best fits the training data.
+			\bookcite{Figure 1-20, p.\ 24}}
+		\label{fig:bestfit}
+	\end{figure}
+	
+	\begin{note}
+		The word ``model'' is used confusingly in three related senses: a \emph{type} of model
+		(e.g.\ linear regression), a \emph{fully specified architecture} (e.g.\ linear regression
+		with one input and one output), and the \emph{final trained model} ready for predictions
+		(the same architecture with $\theta_0=3.75$, $\theta_1=6.78\times10^{-5}$). Model
+		selection means choosing the type and fully specifying the architecture; training means
+		running an algorithm to find the parameters that best fit the data.
+	\end{note}
+	
+	\paragraph{Inference.} Applying the trained model to a new case -- e.g.\ Cyprus, with a
+	GDP per capita of \$37,655 -- gives:
+	\[
+	3.75 + 37{,}655 \times 6.78\times10^{-5} \approx 6.30
+	\]
+	
+	For comparison, an instance-based approach (\emph{$k$-nearest neighbors}, $k=3$) would
+	instead average the life satisfaction of the three countries with the closest GDP per
+	capita to Cyprus (Israel at 7.2, Lithuania and Slovenia at 5.9 each), giving 6.33 -- very
+	close to the model-based prediction, despite the two approaches working in entirely
+	different ways.
+	
+	\begin{lstlisting}[caption={Training and running a linear model using Scikit-Learn (Example 1-1).}, label={lst:example1-1}]
+		import matplotlib.pyplot as plt
+		import numpy as np
+		import pandas as pd
+		from sklearn.linear_model import LinearRegression
+		
+		# Download and prepare the data
+		data_root = "https://github.com/ageron/data/raw/main/"
+		lifesat = pd.read_csv(data_root + "lifesat/lifesat.csv")
+		X = lifesat[["GDP per capita (USD)"]].values
+		y = lifesat[["Life satisfaction"]].values
+		
+		# Visualize the data
+		lifesat.plot(kind='scatter', grid=True,
+		x="GDP per capita (USD)", y="Life satisfaction")
+		plt.axis([23_500, 62_500, 4, 9])
+		plt.show()
+		
+		# Select a linear model
+		model = LinearRegression()
+		
+		# Train the model
+		model.fit(X, y)
+		
+		# Make a prediction for Cyprus
+		X_new = [[37_655.2]]  # Cyprus' GDP per capita in 2020
+		print(model.predict(X_new))  # output: [[6.30165767]]
+	\end{lstlisting}
+	
+	Replacing the linear model with $k$-nearest neighbors regression is a two-line change:
+	
+	\begin{lstlisting}[caption={Swapping in a $k$-NN regressor instead of linear regression.}]
+		from sklearn.neighbors import KNeighborsRegressor
+		model = KNeighborsRegressor(n_neighbors=3)
+	\end{lstlisting}
+	
+	A typical ML project workflow is: study the data, select a model, train it (search for
+	the parameters that minimize a cost function), and apply it to make predictions on new
+	cases (\emph{inference}), hoping it generalizes well.
+	
+	\begin{table}[h!]
+		\centering
+		\small
+		\caption{Instance-based vs.\ model-based learning.}
+		\begin{tabular}{@{}p{3.5cm}p{5.2cm}p{5.2cm}@{}}
+			\toprule
+			& \textbf{Instance-based} & \textbf{Model-based} \\
+			\midrule
+			Mechanism & Store examples, compare new cases via a similarity measure & Fit a
+			mathematical model to the examples \\
+			Example algorithm & $k$-nearest neighbors & Linear regression \\
+			Generalization & Direct comparison with past examples & Apply learned
+			parameters/formula \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	% =====================================================================
+	\section{Main Challenges of Machine Learning}
+	% =====================================================================
+	
+	Since building an ML system boils down to selecting a model and training it on data, two
+	things can go wrong: \emph{bad data} or a \emph{bad model}.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Insufficient Quantity of Training Data}
+	% ---------------------------------------------------------------------
+	
+	Unlike humans, who can often learn a concept (e.g.\ ``apple'') from just a few examples,
+	ML algorithms typically need a lot of data to work well -- thousands of examples for
+	simple problems, and millions for complex ones such as image or speech processing, unless
+	parts of an existing pretrained model can be reused.
+	
+	\begin{note}
+		In a widely cited 2001 study, Banko and Brill (Microsoft) showed that once enough data is
+		available, very different algorithms -- simple and sophisticated alike -- perform almost
+		identically well on a natural language task, concluding that it may be worth investing
+		more in data collection than in algorithm complexity. Small and mid-sized datasets are
+		still common, however, and more data isn't always cheap or easy to get, so algorithm
+		choice still matters in practice.
+	\end{note}
+	
+	% ---------------------------------------------------------------------
+	\subsection{Nonrepresentative Training Data}
+	% ---------------------------------------------------------------------
+	
+	For a model to generalize well, the training data must be representative of the new cases
+	it will face. In the life-satisfaction example, the original dataset excluded any country
+	with GDP per capita below \$23,500 or above \$62,500; adding those countries back visibly
+	changed the fitted model and revealed the true relationship isn't simply linear -- very
+	wealthy countries aren't necessarily the happiest, and vice versa.
+	
+	Two related statistical issues make representativeness hard to guarantee:
+	
+	\begin{itemize}
+		\item \textbf{Sampling noise:} with a small dataset, non-representativeness can arise
+		purely from chance.
+		\item \textbf{Sampling bias:} even a very large sample can be non-representative if
+		the collection method itself is flawed.
+	\end{itemize}
+	
+	\paragraph{Historical example (1936 U.S.\ election).} The \emph{Literary Digest} mailed 10
+	million surveys and received 2.4 million responses, predicting a win for Landon -- but
+	Roosevelt won. Two biases were at play: the mailing list was drawn from sources (phone
+	directories, magazine subscribers) skewed toward wealthier people, and fewer than 25\% of
+	recipients responded, introducing a further \emph{nonresponse bias}.
+	
+	\paragraph{Modern example.} Building a training set for detecting ``funk'' music videos by
+	searching YouTube for ``funk music'' is biased toward popular artists, and can return an
+	entirely different genre depending on region -- e.g.\ in Brazil, results are dominated by
+	\emph{funk carioca}, which shares nothing with James Brown's funk beyond the name. This
+	illustrates how subtle sampling bias can be.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Poor-Quality Data}
+	% ---------------------------------------------------------------------
+	
+	Training data full of errors, outliers, and noise makes it harder for a system to detect
+	the underlying patterns -- data scientists spend a significant share of their time
+	cleaning data for exactly this reason. Two common situations:
+	
+	\begin{itemize}[nosep]
+		\item If some instances are clearly outliers, it may help to discard them or fix the
+		errors manually.
+		\item If some instances are missing features (e.g.\ 5\% of customers did not specify
+		their age), one can ignore the attribute, ignore those instances, impute missing
+		values (e.g.\ with the median), or train one model with the feature and one without.
+	\end{itemize}
+	
+	% ---------------------------------------------------------------------
+	\subsection{Irrelevant Features}
+	% ---------------------------------------------------------------------
+	
+	As the saying goes: garbage in, garbage out. A system can only learn well if the training
+	data contains enough relevant features and not too many irrelevant ones. Coming up with a
+	good feature set -- \emph{feature engineering} -- typically involves:
+	
+	\begin{itemize}[nosep]
+		\item \textbf{Feature selection}: choosing the most useful features among existing
+		ones.
+		\item \textbf{Feature extraction}: combining existing features into a more useful one
+		(dimensionality reduction algorithms can help here).
+		\item \textbf{Feature creation}: gathering new data to build entirely new features.
+	\end{itemize}
+	
+	% ---------------------------------------------------------------------
+	\subsection{Overfitting the Training Data}
+	% ---------------------------------------------------------------------
+	
+	Overgeneralizing from limited experience is a very human failure mode (``a taxi driver
+	overcharged me, so all taxi drivers in this country must be thieves''), and machine
+	learning models can fall into the same trap. \emph{Overfitting} means the model performs
+	well on the training data but fails to generalize to new instances.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig15_overfitting.png}
+		\caption{A high-degree polynomial model overfits the training data, tracing noise
+			rather than the true underlying trend. \bookcite{Figure 1-23, p.\ 31}}
+		\label{fig:overfit}
+	\end{figure}
+	
+	\begin{note}[Illustrative example]
+		Complex models such as deep neural networks can detect subtle patterns -- but if the
+		training set is noisy or too small (introducing sampling noise), the model may detect
+		patterns in the noise itself. For instance, feeding an uninformative attribute such as
+		country name might let a complex model ``discover'' that every country with a \emph{w}
+		in its name (New Zealand, Norway, Sweden, Switzerland) has life satisfaction above 7 --
+		purely coincidental, and unlikely to generalize to, say, Rwanda or Zimbabwe.
+	\end{note}
+	
+	Overfitting happens when the model is too complex relative to the amount and noisiness of
+	the training data. Possible fixes:
+	\begin{itemize}[nosep]
+		\item Simplify the model (fewer parameters, fewer attributes, or added constraints).
+		\item Gather more training data.
+		\item Reduce noise in the training data (fix errors, remove outliers).
+	\end{itemize}
+	
+	\paragraph{Regularization.} Constraining a model to keep it simpler and reduce overfitting
+	risk is called \emph{regularization}. The linear model above has two parameters,
+	$\theta_0$ and $\theta_1$, giving the algorithm two \emph{degrees of freedom} (it can
+	tweak the line's height and slope). Forcing $\theta_1=0$ leaves only one degree of freedom
+	(the line can only move up or down, near the mean); allowing $\theta_1$ to vary but
+	keeping it small lands somewhere in between -- simpler than the unconstrained model but
+	more flexible than the fully constrained one. The goal is balancing a good fit on the
+	training data against staying simple enough to generalize.
+	
+	\begin{figure}[h!]
+		\centering
+		\includegraphics[width=0.7\textwidth]{fig16_regularization.png}
+		\caption{Regularization trades a worse fit on the training data (circles) for better
+			generalization to new instances (squares). \bookcite{Figure 1-24, p.\ 32}}
+		\label{fig:regularization}
+	\end{figure}
+	
+	The amount of regularization is controlled by a \emph{hyperparameter} -- a parameter of the
+	learning algorithm itself, not the model, set before training and held constant
+	throughout. A very large value produces an almost flat model (slope near zero): unlikely
+	to overfit, but also less likely to find a good solution. Tuning hyperparameters is an
+	important part of building an ML system, discussed further in Section~\ref{sec:testing}.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Underfitting the Training Data}
+	% ---------------------------------------------------------------------
+	
+	Underfitting is the opposite of overfitting: it occurs when the model is too simple to
+	learn the underlying structure of the data. A linear model of life satisfaction, for
+	example, is prone to underfitting -- reality is simply more complex than a straight line,
+	so predictions are inaccurate even on the training examples themselves. Main fixes:
+	
+	\begin{itemize}[nosep]
+		\item Select a more powerful model, with more parameters.
+		\item Feed better features to the algorithm (feature engineering).
+		\item Reduce the model's constraints (e.g.\ lower the regularization hyperparameter).
+	\end{itemize}
+	
+	% =====================================================================
+	\section{Testing and Validating}
+	\label{sec:testing}
+	% =====================================================================
+	
+	% ---------------------------------------------------------------------
+	\subsection{Hyperparameter Tuning and Model Selection}
+	% ---------------------------------------------------------------------
+	
+	The only real way to know how well a model will generalize is to try it on new cases. The
+	standard approach is to split the data into a \emph{training set} (commonly around 80\%)
+	and a \emph{test set} (around 20\%, though 1\% may suffice for very large datasets). If
+	training error is low but test error (the \emph{generalization error}) is high, the model
+	is overfitting.
+	
+	\begin{note}[Pitfall]
+		Tuning hyperparameters or comparing models directly on the test set causes the model to
+		effectively overfit \emph{to the test set} -- the resulting generalization estimate will
+		be overly optimistic, and real-world performance will disappoint.
+	\end{note}
+	
+	The standard fix is \emph{holdout validation}: set aside a third split, the
+	\emph{validation set} (or \emph{dev set}). The typical model-selection cycle is:
+	\begin{enumerate}[nosep]
+		\item Train several candidate models (with different hyperparameters) on a reduced
+		training set.
+		\item Evaluate each on the validation set and pick the best.
+		\item Retrain the winning model on the \emph{full} training data (including the
+		validation set).
+		\item Evaluate it exactly once, on the test set, for a final estimate.
+	\end{enumerate}
+	
+	Choosing the validation set size involves a trade-off: too small, and evaluations become
+	imprecise, risking the wrong model being picked; too large, and the remaining training
+	data shrinks well below what the final model will actually train on.
+	
+	\paragraph{Cross-validation.} Rather than a single validation set, cross-validation uses
+	several small ones. Each candidate model is evaluated once per validation set, after being
+	trained on the rest of the data, and the scores are averaged for a much more reliable
+	estimate -- at the cost of a training time that scales with the number of sets used.
+	
+	% ---------------------------------------------------------------------
+	\subsection{Data Mismatch}
+	% ---------------------------------------------------------------------
+	
+	Sometimes plentiful, cheap training data isn't perfectly representative of what the model
+	will see in production. A canonical example: building a flower-identification app, you
+	can easily scrape millions of flower photos from the web, but they differ systematically
+	from the photos users will actually take with the app's camera (lighting, angle, sensor
+	quality). The golden rule is that the \emph{validation} and \emph{test} sets must be as
+	representative of production data as possible -- e.g.\ made up entirely of real
+	app-captured photos, split between the two.
+	
+	If performance on the validation set is poor after training on web-scraped data, it is
+	ambiguous whether the cause is overfitting or the mismatch between web photos and
+	real app photos. The fix is a \emph{train-dev set}: a portion of the (web-scraped)
+	training data held out and evaluated the same way.
+	\begin{itemize}[nosep]
+		\item Poor performance on the train-dev set $\Rightarrow$ overfitting (the model
+		struggles even on data from the same distribution it trained on).
+		\item Good performance on train-dev but poor performance on the (real) dev set
+		$\Rightarrow$ data mismatch -- the training data should be preprocessed to look more
+		like the real production data.
+	\end{itemize}
+	
+	% ---------------------------------------------------------------------
+	\subsection{The No Free Lunch Theorem}
+	% ---------------------------------------------------------------------
+	
+	Every model rests on some set of assumptions -- a linear model assumes the data is
+	fundamentally linear, for instance. David Wolpert's \emph{No Free Lunch} theorem (1996)
+	shows that, absent any assumptions about the data, no model is inherently better than any
+	other. The practical consequence: there's no way to know in advance which algorithm will
+	perform best on a given problem without evaluating it -- a handful of reasonable models
+	should always be tried and compared.
+	
+	
+\end{document}

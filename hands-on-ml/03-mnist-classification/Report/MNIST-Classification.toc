@@ -1,0 +1,6 @@
+\contentsline {section}{\numberline {1}دیتاست \lr {MNIST}}{1}{section.1}%
+\contentsline {section}{\numberline {2}آموزش یک طبقه‌بند دودویی: \lr {\texttt {SGDClassifier}}}{2}{section.2}%
+\contentsline {section}{\numberline {3}معیارهای ارزیابی عملکرد}{3}{section.3}%
+\contentsline {subsection}{\numberline {3.1}چرا \lr {\emph {Accuracy}} به‌تنهایی کافی نیست: \lr {\texttt {DummyClassifier}}}{3}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}\lr {\emph {Confusion Matrix}}}{4}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}\lr {\emph {Precision}}، \lr {\emph {Recall}} و جمع‌بندی تحلیل دقت مدل}{5}{subsection.3.3}%
